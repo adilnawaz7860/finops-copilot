@@ -15,7 +15,7 @@ ENV UV_CONCURRENT_DOWNLOADS=2
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv venv .venv --python /usr/local/bin/python3.14 && \
     uv pip install --index-url https://download.pytorch.org/whl/cpu torch && \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev --no-install-project
 
 
 # Stage 2: Minimal runtime image
