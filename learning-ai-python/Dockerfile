@@ -11,10 +11,8 @@ COPY pyproject.toml uv.lock ./
 ENV UV_HTTP_TIMEOUT=300
 ENV UV_CONCURRENT_DOWNLOADS=2
 
-# Use Python 3.14 from the slim image (matches requires-python = ">=3.14" and onnxruntime cp314 wheels)
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv venv .venv --python /usr/local/bin/python3.14 && \
-    uv pip install --index-url https://download.pytorch.org/whl/cpu torch && \
     uv sync --frozen --no-dev --no-install-project
 
 
@@ -31,4 +29,4 @@ ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
