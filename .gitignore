@@ -1,0 +1,7 @@
+
+*.whl
+
+.env
+**/.env
+node_modules/
+.next/

@@ -1,0 +1,14 @@
+PAYOUT REVIEW POLICY
+Any merchant payout request exceeding ₹50,000 must be flagged for manual compliance review before settlement. Payouts of ₹50,000 or below for KYC-verified merchants are auto-approved.
+
+REFUND ESCALATION POLICY
+Single refund requests above ₹25,000 require Risk Team sign-off. Merchants with more than 5 refunds in a 24-hour window must be placed on temporary payout hold pending review.
+
+SETTLEMENT CYCLE POLICY
+Standard INR bank settlements follow a T+1 business day cycle. Instant settlements are only available to Tier-1 verified merchants with a transaction history of at least 90 days and a dispute rate below 0.5%.
+
+KYC & ONBOARDING POLICY
+All merchants must submit valid PAN, Aadhaar or Business Incorporation Certificate, and bank account verification (penny drop) before live payouts are enabled. Unverified accounts are limited to test mode only.
+
+HIGH-VALUE DISPUTE POLICY
+Any chargeback or dispute above ₹10,000 must be flagged immediately and responded to with supporting invoice and delivery proof within 3 business days.

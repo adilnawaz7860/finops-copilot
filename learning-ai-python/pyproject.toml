@@ -1,0 +1,53 @@
+[project]
+name = "learning-ai-python"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "adil nawaz", email = "adil.aishol3@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi[standard]>=0.168.1",
+    "fastmcp>=4.2.11",
+    "google-genai>=3.11.1",
+    "langchain-core>=1.9.7",
+    "langfuse>=5.3.0",
+    "langgraph>=1.3.6",
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "openai>=3.72.0",
+    "openinference-instrumentation-google-genai>=1.7.3",
+    "pgvector>=0.5.1",
+    "psycopg[binary,pool]>=3.3.10",
+    "pydantic>=2.14.4",
+    "pyjwt>=2.15.1",
+    "pymupdf>=2.3",
+    "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.34",
+    "redis>=8.2.1",
+    "sentence-transformers>=6.3.0",
+    "slowapi>=0.1.10",
+    "torch",
+]
+
+[project.scripts]
+learning-ai-python = "learning_ai_python:main"
+
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
