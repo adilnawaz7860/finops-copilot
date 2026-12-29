@@ -84,15 +84,26 @@ useEffect(() => {
     setLoading(true);
 
     try {
-     const res = await fetch(`${API_BASE}/copilot`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: trimmed,
-          tenant_id: tenantId,
-          thread_id: threadId,
-        }),
-      });
+    const activeToken = token ?? localStorage.getItem("finops_token");
+
+const res = await fetch(`${API_BASE}/copilot`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+  },
+  body: JSON.stringify({
+    query: trimmed,
+    tenant_id: tenantId,
+    thread_id: threadId,
+  }),
+});
+
+if (res.status === 401) {
+  localStorage.removeItem("finops_token");
+  setToken(null);
+  throw new Error("Session expired. Please sign in again.");
+}
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -134,11 +145,22 @@ useEffect(() => {
   const handleResume = async (msgId: string, msgThreadId: string, approved: boolean) => {
   setResumingId(msgId);
   try {
-    const res = await fetch(`${API_BASE}/copilot/resume`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thread_id: msgThreadId, approved }),
-    });
+   const activeToken = token ?? localStorage.getItem("finops_token");
+
+const res = await fetch(`${API_BASE}/copilot/resume`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+  },
+  body: JSON.stringify({ thread_id: msgThreadId, approved }),
+});
+
+if (res.status === 401) {
+  localStorage.removeItem("finops_token");
+  setToken(null);
+  throw new Error("Session expired. Please sign in again.");
+}
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
