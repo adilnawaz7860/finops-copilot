@@ -9,7 +9,7 @@ import {
   FileUp,
   Loader2,
   SendHorizontal,
-  Sparkles, 
+  Sparkles,
   LogOut,
   Trash2,
 } from "lucide-react";
@@ -46,12 +46,17 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [resumingId, setResumingId] = useState<string | null>(null);
   const [threadId, setThreadId] = useState("");
-   const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
 
-useEffect(() => {
-  const saved = localStorage.getItem("finops_token");
-  if (saved) setToken(saved);
-}, []);
+  // Prompt history state for Up/Down arrow navigation
+  const [history, setHistory] = useState<string[]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const draftRef = useRef("");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("finops_token");
+    if (saved) setToken(saved);
+  }, []);
 
   useEffect(() => {
     setThreadId(crypto.randomUUID());
@@ -74,6 +79,13 @@ useEffect(() => {
     const trimmed = (textToSend ?? query).trim();
     if (!trimmed || loading) return;
 
+    // Record prompt in history (skip consecutive duplicates)
+    setHistory((prev) =>
+      prev[prev.length - 1] === trimmed ? prev : [...prev, trimmed]
+    );
+    setHistoryIndex(-1);
+    draftRef.current = "";
+
     const userMsg: Message = {
       id: crypto.randomUUID(),
       role: "user",
@@ -85,26 +97,26 @@ useEffect(() => {
     setLoading(true);
 
     try {
-    const activeToken = token ?? localStorage.getItem("finops_token");
+      const activeToken = token ?? localStorage.getItem("finops_token");
 
-const res = await fetch(`${API_BASE}/copilot`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
-  },
-  body: JSON.stringify({
-    query: trimmed,
-    tenant_id: tenantId,
-    thread_id: threadId,
-  }),
-});
+      const res = await fetch(`${API_BASE}/copilot`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+        },
+        body: JSON.stringify({
+          query: trimmed,
+          tenant_id: tenantId,
+          thread_id: threadId,
+        }),
+      });
 
-if (res.status === 401) {
-  localStorage.removeItem("finops_token");
-  setToken(null);
-  throw new Error("Session expired. Please sign in again.");
-}
+      if (res.status === 401) {
+        localStorage.removeItem("finops_token");
+        setToken(null);
+        throw new Error("Session expired. Please sign in again.");
+      }
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -143,68 +155,105 @@ if (res.status === 401) {
     }
   };
 
-  const handleResume = async (msgId: string, msgThreadId: string, approved: boolean) => {
-  setResumingId(msgId);
-  try {
-   const activeToken = token ?? localStorage.getItem("finops_token");
+  const handleResume = async (
+    msgId: string,
+    msgThreadId: string,
+    approved: boolean
+  ) => {
+    setResumingId(msgId);
+    try {
+      const activeToken = token ?? localStorage.getItem("finops_token");
 
-const res = await fetch(`${API_BASE}/copilot/resume`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
-  },
-  body: JSON.stringify({ thread_id: msgThreadId, approved }),
-});
+      const res = await fetch(`${API_BASE}/copilot/resume`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+        },
+        body: JSON.stringify({ thread_id: msgThreadId, approved }),
+      });
 
-if (res.status === 401) {
-  localStorage.removeItem("finops_token");
-  setToken(null);
-  throw new Error("Session expired. Please sign in again.");
-}
+      if (res.status === 401) {
+        localStorage.removeItem("finops_token");
+        setToken(null);
+        throw new Error("Session expired. Please sign in again.");
+      }
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
 
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId
-          ? data.status === "interrupted"
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? data.status === "interrupted"
+              ? {
+                  ...m,
+                  interrupt: data.interrupt,
+                  sources: data.sources ?? [],
+                }
+              : {
+                  ...m,
+                  interrupt: undefined,
+                  content: data.answer,
+                  sources: data.sources ?? [],
+                }
+            : m
+        )
+      );
+    } catch (err) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
             ? {
                 ...m,
-                interrupt: data.interrupt,
-                sources: data.sources ?? [],
-              }
-            : {
-                ...m,
                 interrupt: undefined,
-                content: data.answer,
-                sources: data.sources ?? [],
+                isError: true,
+                content: `Error resuming action: ${err instanceof Error ? err.message : "Unknown error"}`,
               }
-          : m
-      )
-    );
-  } catch (err) {
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId
-          ? {
-              ...m,
-              interrupt: undefined,
-              isError: true,
-              content: `Error resuming action: ${err instanceof Error ? err.message : "Unknown error"}`,
-            }
-          : m
-      )
-    );
-  } finally {
-    setResumingId(null);
-  }
-};
+            : m
+        )
+      );
+    } finally {
+      setResumingId(null);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     sendMessage();
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowUp") {
+      if (history.length === 0) return;
+      e.preventDefault();
+
+      if (historyIndex === -1) {
+        draftRef.current = query;
+        const nextIdx = history.length - 1;
+        setHistoryIndex(nextIdx);
+        setQuery(history[nextIdx]);
+      } else if (historyIndex > 0) {
+        const nextIdx = historyIndex - 1;
+        setHistoryIndex(nextIdx);
+        setQuery(history[nextIdx]);
+      }
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      if (historyIndex === -1) return;
+      e.preventDefault();
+
+      if (historyIndex < history.length - 1) {
+        const nextIdx = historyIndex + 1;
+        setHistoryIndex(nextIdx);
+        setQuery(history[nextIdx]);
+      } else {
+        setHistoryIndex(-1);
+        setQuery(draftRef.current);
+      }
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -242,25 +291,25 @@ if (res.status === 401) {
   };
 
   const handleLogout = () => {
-  localStorage.removeItem("finops_token");
-  setToken(null);
-  setMessages([]);
-  setQuery("");
-  setThreadId(crypto.randomUUID());
-}; 
+    localStorage.removeItem("finops_token");
+    setToken(null);
+    setMessages([]);
+    setQuery("");
+    setHistory([]);
+    setHistoryIndex(-1);
+    draftRef.current = "";
+    setThreadId(crypto.randomUUID());
+  };
 
-
- 
-
-if (!token) {
-  return (
-    <AuthForm
-      onSuccess={(newToken) => {
-        setToken(newToken);
-      }}
-    />
-  );
-}
+  if (!token) {
+    return (
+      <AuthForm
+        onSuccess={(newToken) => {
+          setToken(newToken);
+        }}
+      />
+    );
+  }
 
   return (
     <main className="mx-auto flex h-screen max-w-3xl flex-col px-4 py-4 sm:px-6 sm:py-6">
@@ -312,9 +361,11 @@ if (!token) {
             <button
               type="button"
               onClick={() => {
-  setMessages([]);
-  setThreadId(crypto.randomUUID());
-}}
+                setMessages([]);
+                setHistoryIndex(-1);
+                draftRef.current = "";
+                setThreadId(crypto.randomUUID());
+              }}
               title="Clear chat"
               className="inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white p-1.5 text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
             >
@@ -323,14 +374,14 @@ if (!token) {
           )}
         </div>
         <button
-  type="button"
-  onClick={handleLogout}
-  title="Sign out"
-  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
->
-  <LogOut className="h-3.5 w-3.5" />
-  <span className="hidden sm:inline">Logout</span>
-</button>
+          type="button"
+          onClick={handleLogout}
+          title="Sign out"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Logout</span>
+        </button>
       </header>
 
       {/* Upload feedback toast */}
@@ -382,50 +433,50 @@ if (!token) {
               }
             >
               {msg.role === "user" ? (
-  msg.content
-) : msg.isError ? (
-  msg.content
-) : msg.interrupt ? (
-  <div className="space-y-3">
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-        Approval Required
-      </span>
-      <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-        {msg.interrupt.action}
-      </span>
-    </div>
-    <p className="text-sm text-zinc-700 dark:text-zinc-300">
-      {msg.interrupt.message}
-    </p>
-    <pre className="overflow-x-auto rounded-lg bg-zinc-100 p-2.5 font-mono text-xs text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
-      {JSON.stringify(msg.interrupt.args, null, 2)}
-    </pre>
-    <div className="flex items-center gap-2 pt-1">
-      <button
-        type="button"
-        disabled={resumingId === msg.id}
-        onClick={() => handleResume(msg.id, msg.threadId!, true)}
-        className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
-      >
-        {resumingId === msg.id ? "Processing..." : "Approve"}
-      </button>
-      <button
-        type="button"
-        disabled={resumingId === msg.id}
-        onClick={() => handleResume(msg.id, msg.threadId!, false)}
-        className="rounded-lg border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-      >
-        Reject
-      </button>
-    </div>
-  </div>
-) : (
-  <CopilotAnswer
-    answer={msg.content}
-    sources={msg.sources ?? []}
-  />
-)}
+                msg.content
+              ) : msg.isError ? (
+                msg.content
+              ) : msg.interrupt ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                      Approval Required
+                    </span>
+                    <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                      {msg.interrupt.action}
+                    </span>
+                  </div>
+                  <p className="text-sm text-zinc-700 dark:text-zinc-300">
+                    {msg.interrupt.message}
+                  </p>
+                  <pre className="overflow-x-auto rounded-lg bg-zinc-100 p-2.5 font-mono text-xs text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+                    {JSON.stringify(msg.interrupt.args, null, 2)}
+                  </pre>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={resumingId === msg.id}
+                      onClick={() => handleResume(msg.id, msg.threadId!, true)}
+                      className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {resumingId === msg.id ? "Processing..." : "Approve"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resumingId === msg.id}
+                      onClick={() => handleResume(msg.id, msg.threadId!, false)}
+                      className="rounded-lg border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <CopilotAnswer
+                  answer={msg.content}
+                  sources={msg.sources ?? []}
+                />
+              )}
             </div>
           ))
         )}
@@ -446,7 +497,11 @@ if (!token) {
       >
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (historyIndex !== -1) setHistoryIndex(-1);
+          }}
+          onKeyDown={handleInputKeyDown}
           placeholder="Ask about your uploaded PDFs or a merchant ID (e.g., M-101)..."
           disabled={loading}
           className="flex-1 rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900"
