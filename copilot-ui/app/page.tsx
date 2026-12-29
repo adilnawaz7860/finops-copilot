@@ -10,6 +10,7 @@ import {
   Loader2,
   SendHorizontal,
   Sparkles, 
+  LogOut,
   Trash2,
 } from "lucide-react";
 import { AuthForm } from "@/components/AuthForm";
@@ -240,6 +241,14 @@ if (res.status === 401) {
     }
   };
 
+  const handleLogout = () => {
+  localStorage.removeItem("finops_token");
+  setToken(null);
+  setMessages([]);
+  setQuery("");
+  setThreadId(crypto.randomUUID());
+}; 
+
 
  
 
@@ -313,6 +322,15 @@ if (!token) {
             </button>
           )}
         </div>
+        <button
+  type="button"
+  onClick={handleLogout}
+  title="Sign out"
+  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+>
+  <LogOut className="h-3.5 w-3.5" />
+  <span className="hidden sm:inline">Logout</span>
+</button>
       </header>
 
       {/* Upload feedback toast */}
