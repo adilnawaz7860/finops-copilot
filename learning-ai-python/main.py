@@ -77,7 +77,12 @@ async def lifespan(app: FastAPI):
     async with AsyncConnectionPool(
         conninfo=DATABASE_URL,
         max_size=10,
-        kwargs={"autocommit": True},  # required for checkpointer.setup()
+        max_idle=60,  # drop idle connections after 60s before Neon kills them
+        check=AsyncConnectionPool.check_connection,  # ping before handing out a connection
+        kwargs={
+            "autocommit": True,
+            "prepare_threshold": 0,  # avoids prepared statement issues with Neon pooler
+        },
     ) as pool:
         checkpointer = AsyncPostgresSaver(pool)
         await checkpointer.setup()  # creates checkpoints tables in Postgres if missing
