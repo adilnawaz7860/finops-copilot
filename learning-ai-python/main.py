@@ -30,6 +30,28 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from guardrails import check_prompt_injection, redact_pii
+from datetime import datetime, timedelta, timezone
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+# Simple demo users map for now (replace with Postgres lookup later)
+DEMO_USERS = {
+    "admin@finops.local": {
+        "password": "admin-password",
+        "sub": "user_admin",
+        "role": "admin",
+        "tenant_id": "default",
+    },
+    "analyst@finops.local": {
+        "password": "analyst-password",
+        "sub": "user_analyst",
+        "role": "analyst",
+        "tenant_id": "default",
+    },
+}
+
 
 
 
@@ -399,3 +421,30 @@ async def resume_copilot(
             status_code=500,
             detail="An error occurred while resuming the copilot request",
         )
+
+
+@app.post("/auth/login")
+def login(payload: LoginRequest):
+    user = DEMO_USERS.get(payload.email.strip().lower())
+    if not user or payload.password != user["password"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+    token_payload = {
+        "sub": user["sub"],
+        "role": user["role"],
+        "tenant_id": user["tenant_id"],
+        "exp": datetime.now(timezone.utc) + timedelta(hours=24),
+    }
+    token = jwt.encode(token_payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "email": payload.email,
+            "role": user["role"],
+            "tenant_id": user["tenant_id"],
+        },
+    }
