@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { FileText, Sparkles } from "lucide-react";
+import { Check, Copy, FileText, Sparkles } from "lucide-react";
 
 export interface SourceCitation {
   index?: number; // made optional in case backend omits or renames it
@@ -23,6 +23,7 @@ interface CopilotAnswerProps {
 
 export function CopilotAnswer({ answer, sources }: CopilotAnswerProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
   const instanceId = useId();
 
   // Guarantee every source has a display number even if backend sends undefined
@@ -55,6 +56,25 @@ export function CopilotAnswer({ answer, sources }: CopilotAnswerProps) {
     setTimeout(() => {
       setActiveIndex((prev) => (prev === idx ? null : prev));
     }, 2500);
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(answer);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = answer;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (
@@ -101,6 +121,29 @@ export function CopilotAnswer({ answer, sources }: CopilotAnswerProps) {
         >
           {processedAnswer}
         </ReactMarkdown>
+      </div>
+
+      {/* Action bar: Copy button */}
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label={copied ? "Copied" : "Copy answer"}
+          title={copied ? "Copied" : "Copy answer"}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Source cards */}
