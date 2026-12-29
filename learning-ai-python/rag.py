@@ -5,10 +5,10 @@ from google import genai
 from google.genai import types
 import psycopg
 from pgvector.psycopg import register_vector
-from functools import lru_cache
-from sentence_transformers import CrossEncoder
+# from functools import lru_cache
+# from sentence_transformers import CrossEncoder
 
-RERANK_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
+# RERANK_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
 load_dotenv()
 
@@ -104,28 +104,22 @@ def search_compliance_policies(query: str, top_k: int = 2) -> list[dict]:
     ]
 
 
-@lru_cache(maxsize=1)
-def get_reranker() -> CrossEncoder:
-    return CrossEncoder(RERANK_MODEL_NAME)
+# @lru_cache(maxsize=1)
+# def get_reranker() -> CrossEncoder:
+#     return CrossEncoder(RERANK_MODEL_NAME)
 
 
 def rerank_chunks(query: str, chunks: list[dict], top_k: int = 5) -> list[dict]:
-    """Re-score hybrid RRF candidates against the raw query and return top_k."""
+    """Lightweight passthrough for Render 512MB Free tier (uses RRF order)."""
     if not chunks:
         return []
 
-    model = get_reranker()
-    scores = model.predict([(query, chunk["content"]) for chunk in chunks])
-
-    reranked = []
-    for chunk, score in zip(chunks, scores):
+    results = []
+    for chunk in chunks[:top_k]:
         updated = dict(chunk)
-        updated["rerank_score"] = round(float(score), 4)
-        reranked.append(updated)
-
-    reranked.sort(key=lambda x: x["rerank_score"], reverse=True)
-    return reranked[:top_k]
-
+        updated["rerank_score"] = round(float(chunk.get("rrf_score", 0.0)), 6)
+        results.append(updated)
+    return results
 def search_documents(query: str, tenant_id: str = "default", top_k: int = 5) -> list[dict]:
     """Hybrid search (pgvector + tsvector RRF) followed by cross-encoder reranking."""
     clean_query = rewrite_query(query)
