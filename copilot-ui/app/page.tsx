@@ -12,6 +12,7 @@ import {
   Sparkles, 
   Trash2,
 } from "lucide-react";
+import { AuthForm } from "@/components/AuthForm";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
 
@@ -44,6 +45,12 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [resumingId, setResumingId] = useState<string | null>(null);
   const [threadId, setThreadId] = useState("");
+   const [token, setToken] = useState<string | null>(null);
+
+useEffect(() => {
+  const saved = localStorage.getItem("finops_token");
+  if (saved) setToken(saved);
+}, []);
 
   useEffect(() => {
     setThreadId(crypto.randomUUID());
@@ -210,6 +217,19 @@ export default function Home() {
       setTimeout(() => setUploadStatus(null), 4000);
     }
   };
+
+
+ 
+
+if (!token) {
+  return (
+    <AuthForm
+      onSuccess={(newToken) => {
+        setToken(newToken);
+      }}
+    />
+  );
+}
 
   return (
     <main className="mx-auto flex h-screen max-w-3xl flex-col px-4 py-4 sm:px-6 sm:py-6">
